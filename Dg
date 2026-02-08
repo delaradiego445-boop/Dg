@@ -1,0 +1,184 @@
+-- FLUTUAR NO AR + ANDAR NO AR
+-- SUBIR: SPACE | DESCER: L
+-- DIMINUIR VELOCIDADE (29 ↔ valor anterior)
+-- UI AZUL | SEM BUG | ROBLOX STUDIO
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local char, humanoid, root
+
+local floating = false
+local attachment, velocity, conn
+
+local speed = 60
+local MAX_SPEED = 100
+local reducedSpeed = 29
+local lastSpeed = speed
+local reduced = false
+
+-- controle vertical
+local upForce = 0
+local downForce = 0
+local verticalSpeed = 35
+
+-- ================= SETUP =================
+
+local function setupCharacter(c)
+	char = c
+	humanoid = char:WaitForChild("Humanoid")
+	root = char:WaitForChild("HumanoidRootPart")
+end
+
+player.CharacterAdded:Connect(setupCharacter)
+if player.Character then setupCharacter(player.Character) end
+
+-- ================= INPUT =================
+
+UserInputService.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+
+	if input.KeyCode == Enum.KeyCode.Space then
+		upForce = verticalSpeed
+	end
+
+	if input.KeyCode == Enum.KeyCode.L then
+		downForce = -verticalSpeed
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.Space then
+		upForce = 0
+	end
+
+	if input.KeyCode == Enum.KeyCode.L then
+		downForce = 0
+	end
+end)
+
+-- ================= FLUTUAR =================
+
+local function startFloat()
+	if floating or not root then return end
+	floating = true
+
+	attachment = Instance.new("Attachment", root)
+
+	velocity = Instance.new("LinearVelocity")
+	velocity.Attachment0 = attachment
+	velocity.MaxForce = math.huge
+	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
+	velocity.Parent = root
+
+	conn = RunService.RenderStepped:Connect(function()
+		if not floating then return end
+
+		local moveDir = humanoid.MoveDirection
+		local vertical = upForce + downForce
+
+		velocity.VectorVelocity = Vector3.new(
+			moveDir.X * speed,
+			vertical,
+			moveDir.Z * speed
+		)
+	end)
+end
+
+local function stopFloat()
+	floating = false
+	upForce = 0
+	downForce = 0
+
+	if conn then conn:Disconnect() end
+	if velocity then velocity:Destroy() end
+	if attachment then attachment:Destroy() end
+end
+
+-- ================= DIMINUIR VELOCIDADE =================
+
+local function toggleReduceSpeed()
+	if not reduced then
+		lastSpeed = speed
+		speed = reducedSpeed
+		reduced = true
+	else
+		speed = lastSpeed
+		reduced = false
+	end
+end
+
+-- ================= UI AZUL =================
+
+local gui = Instance.new("ScreenGui", player.PlayerGui)
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.fromScale(0.3, 0.38)
+frame.Position = UDim2.fromScale(0.35, 0.31)
+frame.BackgroundColor3 = Color3.fromRGB(40, 110, 200)
+frame.Active = true
+frame.Draggable = true
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 16)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.fromScale(1, 0.16)
+title.BackgroundTransparency = 1
+title.Text = "FLUTUAR NO AR"
+title.TextScaled = true
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+
+local function button(text, pos)
+	local b = Instance.new("TextButton", frame)
+	b.Size = UDim2.fromScale(0.8, 0.13)
+	b.Position = pos
+	b.Text = text
+	b.TextScaled = true
+	b.Font = Enum.Font.GothamBold
+	b.BackgroundColor3 = Color3.fromRGB(30, 90, 170)
+	b.TextColor3 = Color3.new(1,1,1)
+	Instance.new("UICorner", b)
+	return b
+end
+
+local onBtn   = button("FLUTUAR",             UDim2.fromScale(0.1, 0.20))
+local offBtn  = button("PARAR",               UDim2.fromScale(0.1, 0.36))
+local lowBtn  = button("DIMINUIR VELOCIDADE", UDim2.fromScale(0.1, 0.52))
+
+local speedBox = Instance.new("TextBox", frame)
+speedBox.Size = UDim2.fromScale(0.8, 0.12)
+speedBox.Position = UDim2.fromScale(0.1, 0.68)
+speedBox.Text = tostring(speed)
+speedBox.PlaceholderText = "Velocidade (0 - 100)"
+speedBox.TextScaled = true
+speedBox.Font = Enum.Font.GothamBold
+speedBox.BackgroundColor3 = Color3.fromRGB(25, 80, 160)
+speedBox.TextColor3 = Color3.new(1,1,1)
+Instance.new("UICorner", speedBox)
+
+-- texto pequeno embaixo (crédito)
+local credit = Instance.new("TextLabel", frame)
+credit.Size = UDim2.fromScale(1, 0.08)
+credit.Position = UDim2.fromScale(0, 0.86)
+credit.BackgroundTransparency = 1
+credit.Text = "script feito por diegozx7z"
+credit.TextScaled = true
+credit.TextColor3 = Color3.fromRGB(220, 230, 255)
+credit.Font = Enum.Font.Gotham
+
+-- ================= CONTROLES =================
+
+onBtn.MouseButton1Click:Connect(startFloat)
+offBtn.MouseButton1Click:Connect(stopFloat)
+lowBtn.MouseButton1Click:Connect(toggleReduceSpeed)
+
+speedBox.FocusLost:Connect(function()
+	local v = tonumber(speedBox.Text)
+	if v then
+		speed = math.clamp(v, 0, MAX_SPEED)
+		reduced = false
+	end
+	speedBox.Text = tostring(speed)
+end)
